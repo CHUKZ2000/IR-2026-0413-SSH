@@ -1,0 +1,34 @@
+### IR-2026-0413-SSH — SPL Queries Used During Investigation
+### Index/source assumes rsyslog-forwarded data from Rocky Linux (10.1.3.100)
+
+# 1. Raw authentication events against the target host
+host="10.1.3.100" source="/var/log/secure" rhost
+
+# 2. Isolate high-volume source IPs (candidate brute-force sources)
+index=* source="/var/log/secure"
+| stats count by rhost
+| where count > 100
+
+# 3. Count and inspect all failed-password events
+index=* source="/var/log/secure" Failed password
+
+# 4. Overall event volume over time (spike detection)
+index=* source="/var/log/remote.log"
+| timechart count
+
+# 5. Dashboard KPI — total security events (last 24h)
+index=* source="/var/log/remote.log" OR source="/var/log/secure"
+| stats count
+
+# 6. Dashboard KPI — failed password attempts (last 24h)
+index=* source="/var/log/secure" "Failed password"
+| stats count
+
+# 7. Dashboard KPI — unique attacking IPs
+index=* source="/var/log/secure" "Failed password"
+| stats dc(rhost) as unique_attackers
+
+# 8. Dashboard panel — recent authentication failures (drilldown table)
+host="10.1.3.100" source="/var/log/secure" "Failed password"
+| table _time, rhost, host
+| sort -_time
